@@ -391,7 +391,13 @@ const sectionSearchItems = [
 
 function assetSrc(file) {
   if (file.startsWith("http")) return file;
+  if (file.startsWith("/")) return file;
   return `/assets/${file}`;
+}
+
+function thumbSrc(file) {
+  if (file.startsWith("refraservice-photos/")) return `/assets/thumbs/${file}`;
+  return assetSrc(file);
 }
 
 function localUrl(path) {
@@ -575,7 +581,7 @@ function header() {
     <header class="topbar" id="top">
       <div class="topbar__inner">
         <a href="/" aria-label="Refraservice">
-          <img class="logo" src="/assets/logo2.jpg" alt="Refraservice">
+          <img class="logo" src="/assets/logo2-provided.png" alt="Refraservice">
         </a>
         <div class="contact-strip">
           <span><b>●</b> Ми завжди готові відповісти на ваші запитання.</span>
@@ -594,7 +600,12 @@ function header() {
               <div class="submenu">${servicesMenu()}</div>
             </li>
             ${nav.slice(2).map(([url, label]) => `<li><a class="${basePath === url ? "active" : ""}" href="${url}">${label}</a></li>`).join("")}
-            <li><a href="#" aria-disabled="true">Статті</a></li>
+            <li><span class="nav__placeholder" aria-disabled="true">Статті</span></li>
+            <li class="nav__mobile-contacts">
+              <span><b>⌖</b> м. Дніпро, вул. Воскресенська, 21</span>
+              <a href="mailto:office@refraservice.com.ua"><b>@</b> office@refraservice.com.ua</a>
+              <a href="tel:+380502242509"><b>☎</b> (050) 224-25-09</a>
+            </li>
           </ul>
           <button class="search-toggle" type="button" data-search-toggle aria-label="Пошук">Пошук</button>
         </div>
@@ -831,7 +842,7 @@ function serviceObjectsGrid(portfolio) {
         const cover = object.photos[0] || object.coverImage;
         return `
           <article class="object-card reveal" data-service-object="${object.objectId}" data-search-id="object-${object.objectId}">
-            <img src="${assetSrc(cover)}" alt="${object.objectName}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:16px;">
+            <img src="${thumbSrc(cover)}" alt="${object.objectName}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:16px;">
             <h3>${object.objectName[0] + object.objectName.slice(1).toLowerCase()}</h3>
             <p>${object.description}</p>
             <p><strong>${object.photos.length}</strong> фото, тільки з галереї цього об’єкта</p>
@@ -852,7 +863,7 @@ function objectsPage() {
         const cover = photos[0] || image;
         return `
         <article class="object-card reveal" id="object-${index + 1}" data-search-id="object-${index + 1}">
-          <img src="${assetSrc(cover)}" alt="${title}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:16px;">
+          <img src="${thumbSrc(cover)}" alt="${title}" loading="lazy" decoding="async" style="width:100%;height:160px;object-fit:cover;border-radius:6px;margin-bottom:16px;">
           <h3>${title}</h3>
           <p>${text}</p>
           <p><strong>${photos.length}</strong> фото в галереї об’єкта</p>
@@ -868,7 +879,7 @@ function objectDetailPage(index) {
   const [title, text, image] = object;
   const photos = objectPhotos[index + 1] || [image];
   return pageShell(title[0] + title.slice(1).toLowerCase(), `
-    <img class="hero-inline" src="${assetSrc(photos[0])}" alt="${title}" loading="eager" decoding="async">
+    <img class="hero-inline" src="${thumbSrc(photos[0])}" alt="${title}" loading="eager" decoding="async">
     <p>${text}</p>
     <p>Галерея нижче містить тільки фотографії цього об’єкта, перенесені з відповідної публічної сторінки Refraservice.</p>
     <div class="gallery-grid">
@@ -959,7 +970,7 @@ function accordion(items) {
 function galleryItem([image, alt], index = 0, group = "gallery") {
   return `
     <button class="gallery-item reveal" type="button" data-gallery-src="${assetSrc(image)}" data-gallery-index="${index}" data-gallery-group="${group}" aria-label="${alt}">
-      <img src="${assetSrc(image)}" alt="${alt}" loading="lazy" decoding="async">
+      <img src="${thumbSrc(image)}" alt="${alt}" loading="lazy" decoding="async">
     </button>
   `;
 }
@@ -1004,25 +1015,6 @@ function initInteractions() {
     });
   }, { threshold: 0.14, rootMargin: "0px 0px -6% 0px" });
   document.querySelectorAll(".reveal").forEach((node) => observer.observe(node));
-
-  const hero = document.querySelector("[data-parallax]");
-  let scrollTicking = false;
-  function updateScrollDepth() {
-    const depth = Math.round(window.scrollY * 0.08);
-    document.body.style.setProperty("--page-depth", `${depth}px`);
-    if (hero) hero.style.backgroundPosition = `center ${Math.round(window.scrollY * 0.16)}px`;
-    scrollTicking = false;
-  }
-  if (!reduceMotion) {
-    window.addEventListener("scroll", () => {
-      if (scrollTicking) return;
-      scrollTicking = true;
-      window.requestAnimationFrame(updateScrollDepth);
-    }, { passive: true });
-    updateScrollDepth();
-  }
-
-  if (!reduceMotion) initTiltEffects();
 
   document.querySelectorAll("[data-lead-form]").forEach((form) => {
     form.addEventListener("submit", handleFormSubmit);
@@ -1158,23 +1150,6 @@ function applySearchFocus() {
   window.setTimeout(() => {
     target.scrollIntoView({ behavior: "smooth", block: "center" });
   }, 220);
-}
-
-function initTiltEffects() {
-  const tiltNodes = document.querySelectorAll(".service-card, .direction-card, .object-card, .gallery-item, .hero-card");
-  tiltNodes.forEach((node) => {
-    node.addEventListener("mousemove", (event) => {
-      const rect = node.getBoundingClientRect();
-      const x = (event.clientX - rect.left) / rect.width - 0.5;
-      const y = (event.clientY - rect.top) / rect.height - 0.5;
-      const rotateX = (-y * 7).toFixed(2);
-      const rotateY = (x * 8).toFixed(2);
-      node.style.transform = `perspective(1000px) rotateX(${rotateX}deg) rotateY(${rotateY}deg) translateY(-8px) translateZ(0)`;
-    });
-    node.addEventListener("mouseleave", () => {
-      node.style.transform = "";
-    });
-  });
 }
 
 function handleFormSubmit(event) {
